@@ -1,0 +1,79 @@
+services:
+  pgvector:
+    image: pgvector/pgvector:0.8.6-pg16
+    container_name: pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: genx
+      POSTGRES_PASSWORD: lab_pg_password_change_me
+      POSTGRES_DB: genx_vectors
+    mem_limit: 512m
+    ports: []
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+      - ./pg/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - ai_net
+
+  n8n-mock:
+    image: python:3.12-slim
+    container_name: n8n-mock
+    restart: unless-stopped
+    environment:
+      N8N_ENCRYPTION_KEY: "${N8N_ENCRYPTION_KEY:-genx-lab-secret-key-2026}"
+      DB_HOST: pgvector
+    volumes:
+      - n8n_data:/home/node/.n8n
+    command: >
+      python3 -c "
+      import http.server, socketserver, os
+      os.makedirs('/home/node/.n8n', exist_ok=True)
+      cred_file = '/home/node/.n8n/credentials.enc'
+      if not os.path.exists(cred_file):
+          with open(cred_file, 'w') as f:
+              f.write(os.environ['N8N_ENCRYPTION_KEY'] + ':api_token_verified')
+      class Handler(http.server.BaseHTTPRequestHandler):
+          def do_GET(self):
+              if self.path == '/health':
+                  with open(cred_file) as f: data = f.read()
+                  ok = data.startswith(os.environ['N8N_ENCRYPTION_KEY'] + ':')
+                  self.send_response(200 if ok else 500)
+                  self.end_headers()
+                  self.wfile.write(b'{"status":"ok","credentials_decrypted":true}' if ok else b'{"status":"decrypt_error"}')
+              else:
+                  self.send_response(200); self.end_headers(); self.wfile.write(b'n8n-ui')
+          def do_POST(self):
+              self.send_response(200); self.end_headers(); self.wfile.write(b'{"webhook":"accepted"}')
+      socketserver.TCPServer(('', 5678), Handler).serve_forever()
+      "
+    mem_limit: 768m
+    networks:
+      - ai_net
+      - internal_ops_net
+
+  n8n-payload-worker:
+    image: python:3.12-slim
+    container_name: n8n-payload-worker
+    mem_limit: 256m
+    command: >
+      python3 -c "
+      import time, sys
+      print('2026-11-30T10:00:01Z INFO Starting Data Injection for PG DB batch=all', flush=True)
+      payload = 'X' * (110 * 1024 * 1024)
+      print('2026-11-30T10:00:04Z ERROR RangeError: Invalid string length at JSON.stringify (payload_bytes=115343360)', flush=True)
+      time.sleep(300)
+      print('2026-11-30T10:05:04Z ERROR Task execution timed out after 300 seconds', flush=True)
+      sys.exit(1)
+      "
+    networks:
+      - ai_net
+
+volumes:
+  pgvector_data:
+  n8n_data:
+
+networks:
+  ai_net:
+    driver: bridge
+  internal_ops_net:
+    external: true

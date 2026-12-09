@@ -1,0 +1,39 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'probe_success{instance="grafana:3000",job="blackbox"}'
+        values: '0 0 0 0 0'
+      - series: 'up{instance="grafana:3000",job="grafana"}'
+        values: '1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: grafana:3000
+              job: blackbox
+            exp_annotations:
+              summary: "Health probe reports target grafana:3000 down"
+              description: "The target is unreachable or unhealthy even though metric scraping may be available."
+
+  - interval: 15s
+    input_series:
+      - series: 'up{instance="missing:9090",job="prometheus"}'
+        values: '0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ScrapeFailure
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: missing:9090
+              job: prometheus
+            exp_annotations:
+              summary: "Prometheus cannot scrape missing:9090"
+              description: "Prometheus has no successful scrape for job prometheus; this is a scrape failure, not a blackbox health failure."

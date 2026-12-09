@@ -1,0 +1,58 @@
+services:
+  grafana:
+    image: grafana/grafana:12.4.15
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SERVER_ROOT_URL: "http://metrics.genx.local:8080"
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: "authentik"
+      GF_AUTH_GENERIC_OAUTH_SCOPES: "openid profile email entitlements"
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: "http://auth.genx.local:8080/application/o/authorize/"
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: "http://authentik-mock:9000/application/o/token/"
+      GF_AUTH_GENERIC_OAUTH_API_URL: "http://authentik-mock:9000/userinfo"
+      # Strict entitlement-to-role mapping; ordinary users receive no role.
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(entitlements[*], 'Grafana Admins') && 'Admin' || 'None'"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: "None"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    mem_limit: 512m
+    networks:
+      - metrics_net
+      - internal_ops_net
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    mem_limit: 512m
+    networks:
+      - metrics_net
+
+  loki:
+    image: grafana/loki:3.7.9
+    container_name: loki
+    restart: unless-stopped
+    volumes:
+      - loki_data:/loki
+    mem_limit: 512m
+    networks:
+      - metrics_net
+
+volumes:
+  grafana_data:
+  prometheus_data:
+  loki_data:
+
+networks:
+  metrics_net:
+    driver: bridge
+    internal: true
+  internal_ops_net:
+    external: true

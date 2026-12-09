@@ -1,0 +1,20 @@
+groups:
+  - name: genx_service_health
+    rules:
+      - alert: TargetDown
+        expr: probe_success == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Health probe reports target {{ $labels.instance }} down"
+          description: "The target is unreachable or unhealthy even though metric scraping may be available."
+
+      - alert: ScrapeFailure
+        expr: up == 0 unless on(instance) probe_success
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.instance }}"
+          description: "Prometheus has no successful scrape for job {{ $labels.job }}; this is a scrape failure, not a blackbox health failure."

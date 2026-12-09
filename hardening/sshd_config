@@ -1,0 +1,16 @@
+Port 22
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PubkeyAuthentication yes
+AllowGroups admin developer
+X11Forwarding no
+MaxAuthTries 3
+
+# Network exceptions must remain at least as restrictive as global policy.
+Match Address 10.0.0.0/8,172.16.0.0/12
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    PermitRootLogin no
+    PermitEmptyPasswords no
